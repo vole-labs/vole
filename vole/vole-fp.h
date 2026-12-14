@@ -11,5 +11,6 @@
 #include "vole/lpn.h"
 #include "vole/cope.h"
 #include "vole/base_svole.h"
+#include "vole/base_svole_lhl.h"
 
 #endif // DIST_PSI_VOLE_FP_H__

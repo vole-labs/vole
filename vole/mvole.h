@@ -141,7 +141,7 @@ public:
   }
 };
 
-template <typename IO, typename FP, typename FPS>
+template <typename IO, typename FP, typename FPS, template <typename, typename> class BaseSvole = BaseSvoleFp>
 class MVoleFp {
 public:
   int id_party;   // 0..n_party-1 = verifiers, n_party = king / prover
@@ -159,8 +159,8 @@ public:
   std::vector<block> lpn_roots;    // king: every verifier's root
 
   std::vector<IO **> ios;
-  std::vector<VoleTriple<IO, FP, FPS> *> voleForward;  // receiver role: my u, MAC under peer's Delta
-  std::vector<VoleTriple<IO, FP, FPS> *> voleInverse;  // sender role: keys for the peer's u
+  std::vector<VoleTriple<IO, FP, FPS, BaseSvole> *> voleForward;  // receiver role: my u, MAC under peer's Delta
+  std::vector<VoleTriple<IO, FP, FPS, BaseSvole> *> voleInverse;  // sender role: keys for the peer's u
   std::vector<PrimalValueLocal<FP, FPS> *> locals;     // king: one per verifier
   ThreadPool *pool = nullptr;                          // backward arc of the ring
   ThreadPool *king_pool = nullptr;
@@ -296,14 +296,14 @@ public:
     else              { make_inverse(j); make_forward(j); }
   }
   void make_forward(int j) {
-    voleForward[j] = new VoleTriple<IO, FP, FPS>(BOB, threads, ios[j], param);
+    voleForward[j] = new VoleTriple<IO, FP, FPS, BaseSvole>(BOB, threads, ios[j], param);
     voleForward[j]->setup_prog(j == cheat_peer ? cheat_seed : prog_seed);
     voleForward[j]->set_lpn_seed(lpn_root);
     voleForward[j]->template setup<FP>();
     ios[j][0]->flush();
   }
   void make_inverse(int j) {
-    voleInverse[j] = new VoleTriple<IO, FP, FPS>(ALICE, threads, ios[j], param);
+    voleInverse[j] = new VoleTriple<IO, FP, FPS, BaseSvole>(ALICE, threads, ios[j], param);
     voleInverse[j]->template setup<FP>(delta);
     ios[j][0]->flush();
   }

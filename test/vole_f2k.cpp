@@ -9,6 +9,7 @@
 #include "vole/fields/fp61.h"
 #include "vole/fields/fp61x2.h"
 #include <vector>
+#include "base_svole_choice.h"
 #include "test.h"
 
 using namespace emp;
@@ -39,8 +40,9 @@ static void check_f2k(NetIO *io, const block *key, const block *val, const block
   }
 }
 
+template <template <typename, typename> class B>
 void test_f2k(NetIO **ios) {
-  F2kVole<NetIO> v(party, threads, ios);
+  F2kVole<NetIO, B> v(party, threads, ios);
   v.setup();
   std::vector<std::size_t> sz = sizes(v.ot_limit());
   std::size_t total = 0; for (auto s : sz) total += s;
@@ -62,8 +64,9 @@ void test_f2k(NetIO **ios) {
   check_f2k(ios[0], k2.data(), x.data(), m2.data(), v.delta(), n, "chosen-input VOLE");
 }
 
+template <template <typename, typename> class B>
 void test_fp61(NetIO **ios) {
-  RVole<NetIO, FP61, FP61x2> v(party, threads, ios);
+  RVole<NetIO, FP61, FP61x2, B> v(party, threads, ios);
   PRG prg;
   if (party == ALICE) { FP61 d; d.rand(prg); v.setup(d); } else v.setup();
   std::vector<std::size_t> sz = sizes(v.ot_limit());
@@ -102,8 +105,8 @@ int main(int argc, char **argv) {
   NetIO *ios[threads];
   for (std::size_t i = 0; i < threads; ++i)
     ios[i] = new NetIO(party == ALICE ? nullptr : "127.0.0.1", port + i);
-  test_f2k(ios);
-  test_fp61(ios);
+  with_base_svole<FP2x128>([&]<template <typename, typename> class B>() { test_f2k<B>(ios); });
+  with_base_svole<FP61>([&]<template <typename, typename> class B>() { test_fp61<B>(ios); });
   for (std::size_t i = 0; i < threads; ++i) delete ios[i];
   if (party == BOB) printf("Ferret-style VOLE interface: all checks passed\n");
   return 0;

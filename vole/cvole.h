@@ -6,7 +6,7 @@
 // Dual-LPN (expand-accumulate) VOLE templated on a finite field or ring (see
 // vole/fields/), plus the LPN commitment of the paper (Sec. 4.1). Built from
 // the field-generic silent-VOLE components MpfssRegFp (regular multi-point
-// FSS), BaseSvoleFp (COPE-based base sVOLE), ProgBaseCot/OTPre, and the
+// FSS), BaseSvole (COPE-based base sVOLE: BaseSvoleFp or BaseSvoleLhlFp), ProgBaseCot/OTPre, and the
 // expand-accumulate code AccumFp + LpnFpEA.
 //
 // Why dual-LPN: a committed VOLE must publish a commitment that *binds* the
@@ -172,7 +172,8 @@ inline CVoleFpParam cvole_resolve_param(CVoleFpParam p) {
   return p;
 }
 
-template <typename IO, typename FP, typename FPS>
+// BaseSvole: the base sVOLE of setup(), chosen per object (see VoleTriple).
+template <typename IO, typename FP, typename FPS, template <typename, typename> class BaseSvole = BaseSvoleFp>
 class CVoleFp {
 public:
   int party;
@@ -186,7 +187,7 @@ public:
 
   ThreadPool *pool = nullptr;
   ProgBaseCot<IO> *cot = nullptr;
-  BaseSvoleFp<IO, FP> *svole = nullptr;
+  BaseSvole<IO, FP> *svole = nullptr;
 
   MpfssRegFp<IO, FP, FPS> *mpfss = nullptr;      // e_u
   MpfssRegFp<IO, FP, FPS> *mpfss_com = nullptr;  // e_r
@@ -323,9 +324,9 @@ public:
     init_matrices();
 
     if (party == ALICE)
-      svole = new BaseSvoleFp<IO, FP>(party, io, Delta);
+      svole = new BaseSvole<IO, FP>(party, io, Delta);
     else
-      svole = new BaseSvoleFp<IO, FP>(party, io);
+      svole = new BaseSvole<IO, FP>(party, io);
 
     cu = mpfss->tree_n + 1;       // base sVOLEs for the e_u MPFSS
     cr = mpfss_com->tree_n + 1;   // base sVOLEs for the e_r MPFSS

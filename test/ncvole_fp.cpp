@@ -12,6 +12,7 @@
 #include "vole/fields/fpp256x2.h"
 #include "vole/fields/fp2x128.h"
 #include "vole/fields/z2k.h"
+#include "base_svole_choice.h"
 #include "test.h"
 
 using namespace emp;
@@ -29,9 +30,9 @@ std::size_t target_size = 1ull << 20;
 // is materialized at the first client and reused for the rest; each client's
 // own consistency check (client side) enforces it uses that one published
 // commitment. Buffers are managed inside the driver.
-template <typename FQ, typename FP, typename FPS>
-void run_server(std::vector<NetIO **> &ios, const char *tag) {
-  ProgNCVoleFp<NetIO, FP, FPS> nvole(0, n_client, threads, target_size);
+template <template <typename, typename> class B, typename FQ, typename FP, typename FPS>
+void run_server_impl(std::vector<NetIO **> &ios, const char *tag) {
+  ProgNCVoleFp<NetIO, FP, FPS, B> nvole(0, n_client, threads, target_size);
   // usable correlations per server-client extend (rounds * ot_limit)
   std::size_t M = (nvole.param.t + 1) + (nvole.param.t_com + 1);
   std::size_t ot_limit = nvole.param.n - M;
@@ -50,9 +51,9 @@ void run_server(std::vector<NetIO **> &ios, const char *tag) {
             << n_client << " clients" << std::endl;
 }
 
-template <typename FQ, typename FP, typename FPS>
-void run_client(NetIO **ios, const char *tag) {
-  ProgNCVoleFp<NetIO, FP, FPS> nvole(party, n_client, threads, target_size);
+template <template <typename, typename> class B, typename FQ, typename FP, typename FPS>
+void run_client_impl(NetIO **ios, const char *tag) {
+  ProgNCVoleFp<NetIO, FP, FPS, B> nvole(party, n_client, threads, target_size);
   std::size_t M = (nvole.param.t + 1) + (nvole.param.t_com + 1);
   std::size_t ot_limit = nvole.param.n - M;
   std::size_t rounds = (target_size + ot_limit - 1) / ot_limit;
@@ -64,6 +65,18 @@ void run_client(NetIO **ios, const char *tag) {
             << " consistency check passed : " << ms << " ms, "
             << (ms * 1000.0 / (double)usable) << " us/corr ("
             << usable << " correlations)" << std::endl;
+}
+
+// Runs run_server_impl with the base sVOLE chosen by VOLE_BASE_SVOLE.
+template <typename FQ, typename FP, typename FPS>
+void run_server(std::vector<NetIO **> &ios, const char *tag) {
+  with_base_svole<FP>([&]<template <typename, typename> class B>() { run_server_impl<B, FQ, FP, FPS>(ios, tag); });
+}
+
+// Runs run_client_impl with the base sVOLE chosen by VOLE_BASE_SVOLE.
+template <typename FQ, typename FP, typename FPS>
+void run_client(NetIO **ios, const char *tag) {
+  with_base_svole<FP>([&]<template <typename, typename> class B>() { run_client_impl<B, FQ, FP, FPS>(ios, tag); });
 }
 
 int main(int argc, char **argv) {

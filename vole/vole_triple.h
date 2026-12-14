@@ -2,6 +2,7 @@
 #define _VOLE_TRIPLE_H_
 #include "vole/base_cot.h"
 #include "vole/base_svole.h"
+#include "vole/base_svole_lhl.h"
 #include "vole/lpn.h"
 #include "vole/mpfss_reg.h"
 #include "vole/huge_alloc.h"
@@ -69,7 +70,10 @@ inline constexpr char kLpnMain[] = "vole:lpn:main";
 inline constexpr char kLpnPre[]  = "vole:lpn:pre";
 inline constexpr char kLpnPre0[] = "vole:lpn:pre0";
 
-template <typename IO, typename FP, typename FPS> 
+// BaseSvole: the base sVOLE for the one-time bootstrap, chosen per object:
+// BaseSvoleFp (base_svole.h, default) or BaseSvoleLhlFp (base_svole_lhl.h,
+// no selective-failure leakage on Delta; fields only).
+template <typename IO, typename FP, typename FPS, template <typename, typename> class BaseSvole = BaseSvoleFp>
 class VoleTriple {
 public:
   IO *io;
@@ -240,7 +244,7 @@ public:
     // generate tree_n*(depth-1) COTs
     // generate 2*tree_n+k_pre triples and extend
     std::size_t M_pre0 = pre_ot_ini0.n;
-    BaseSvoleFp<IO, FP> *svole0;
+    BaseSvole<IO, FP> *svole0;
     std::size_t triple_n0 = mpfss_pre0.base_pairs() + param.k_pre0;
     FP *pre_yz0_send = nullptr;
     FPS *pre_yz0_recv = nullptr;
@@ -248,7 +252,7 @@ public:
       cot->prog_cot_gen(&pre_ot_ini0, M_pre0);
 
       FP *key = new FP[triple_n0];
-      svole0 = new BaseSvoleFp<IO, FP>(party, ios[0], Delta);
+      svole0 = new BaseSvole<IO, FP>(party, ios[0], Delta);
       svole0->compute_send64(key, triple_n0);
       vole_traits<FPS>::normalize_base_keys(key, triple_n0);
 
@@ -267,7 +271,7 @@ public:
 
       FPS *mac = new FPS[triple_n0];
       FP *x = new FP[triple_n0+1];
-      svole0 = new BaseSvoleFp<IO, FP>(party, ios[0]);
+      svole0 = new BaseSvole<IO, FP>(party, ios[0]);
 
       if(FP::PR_num_pack == 1) {
         for(std::size_t i = 0; i < triple_n0; ++i)

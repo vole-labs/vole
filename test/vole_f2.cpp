@@ -7,6 +7,7 @@
 #include "emp-tool/emp-tool.h"
 #include "vole/vole_f2k.h"
 #include <vector>
+#include "base_svole_choice.h"
 #include "test.h"
 
 using namespace emp;
@@ -41,13 +42,9 @@ static void check(NetIO *io, const block *key, const block *r, const bool *b, bl
   }
 }
 
-int main(int argc, char **argv) {
-  parse_party_and_port(argv, &party, &port);
-  NetIO *ios[threads];
-  for (std::size_t i = 0; i < threads; ++i)
-    ios[i] = new NetIO(party == ALICE ? nullptr : "127.0.0.1", port + i);
-
-  FerretVole<NetIO> v(party, threads, ios);
+template <template <typename, typename> class B>
+static void run_f2(NetIO **ios) {
+  FerretVole<NetIO, B> v(party, threads, ios);
   auto t0 = clock_start();
   v.setup();
   if (party == BOB) printf("  [f2] setup %.1f ms (ot_limit %zu)\n", time_from(t0) / 1000.0, v.ot_limit());
@@ -68,6 +65,15 @@ int main(int argc, char **argv) {
   if (party == ALICE) v.send_cot(c.data(), n); else v.recv_cot(c.data(), b, n);
   check(ios[0], c.data(), c.data(), b, v.delta(), n, "chosen-bit COT");
   delete[] b;
+}
+
+int main(int argc, char **argv) {
+  parse_party_and_port(argv, &party, &port);
+  NetIO *ios[threads];
+  for (std::size_t i = 0; i < threads; ++i)
+    ios[i] = new NetIO(party == ALICE ? nullptr : "127.0.0.1", port + i);
+
+  with_base_svole<F2kKey>([&]<template <typename, typename> class B>() { run_f2<B>(ios); });
 
   for (std::size_t i = 0; i < threads; ++i) delete ios[i];
   if (party == BOB) printf("F_2 VOLE (Ferret COT) checks passed\n");

@@ -12,6 +12,7 @@
 #include "vole/fields/fpp256x2.h"
 #include "vole/fields/fp2x128.h"
 #include "vole/fields/z2k.h"
+#include "base_svole_choice.h"
 #include "test.h"
 
 using namespace emp;
@@ -28,9 +29,9 @@ const std::size_t threads = 1;
 const int n_party = 3;
 const std::size_t target_size = 1000;  // <= ot_limit -> single round
 
-template <typename FQ, typename FP, typename FPS>
-void test_mcvole(std::vector<NetIO **> &ios, int id, const char *tag) {
-  MCVoleFp<NetIO, FP, FPS> m(id, n_party, threads, ios, target_size);
+template <template <typename, typename> class B, typename FQ, typename FP, typename FPS>
+void test_mcvole_impl(std::vector<NetIO **> &ios, int id, const char *tag) {
+  MCVoleFp<NetIO, FP, FPS, B> m(id, n_party, threads, ios, target_size);
   auto start = clock_start();
   m.run();
   std::cout << "[" << tag << "] party " << id << (id == n_party ? " (king)" : "")
@@ -38,6 +39,12 @@ void test_mcvole(std::vector<NetIO **> &ios, int id, const char *tag) {
   if (id != n_party)
     std::cout << "[" << tag << "] party " << id
               << " published-commitment checks passed" << std::endl;
+}
+
+// Runs test_mcvole_impl with the base sVOLE chosen by VOLE_BASE_SVOLE.
+template <typename FQ, typename FP, typename FPS>
+void test_mcvole(std::vector<NetIO **> &ios, int id, const char *tag) {
+  with_base_svole<FP>([&]<template <typename, typename> class B>() { test_mcvole_impl<B, FQ, FP, FPS>(ios, id, tag); });
 }
 
 int main(int argc, char **argv) {

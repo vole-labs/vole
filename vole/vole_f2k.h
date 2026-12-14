@@ -28,11 +28,11 @@
 #include <cstring>
 #include <vector>
 
-template <typename IO, typename FP, typename FPS>
+template <typename IO, typename FP, typename FPS, template <typename, typename> class BaseSvole = BaseSvoleFp>
 class RVole {
 public:
   int party;
-  VoleTriple<IO, FP, FPS> vt;
+  VoleTriple<IO, FP, FPS, BaseSvole> vt;
   IO *io;
   FP Delta;
 
@@ -117,10 +117,10 @@ public:
 };
 
 // GF(2^128) instance with block-typed arguments (Ferret / emp-ot F2kVOLE shape).
-template <typename IO>
-class F2kVole : public RVole<IO, FP2x128, FP2x128x2> {
+template <typename IO, template <typename, typename> class BaseSvole = BaseSvoleFp>
+class F2kVole : public RVole<IO, FP2x128, FP2x128x2, BaseSvole> {
 public:
-  using Base = RVole<IO, FP2x128, FP2x128x2>;
+  using Base = RVole<IO, FP2x128, FP2x128x2, BaseSvole>;
   using Base::party;
 
   F2kVole(int party, std::size_t threads, IO **ios,
@@ -174,10 +174,10 @@ public:
 // F_2-value instantiation (Ferret's correlated OT): receiver blocks carry the
 // choice bit in the LSB, R = K xor b*Delta. Same rcot / send_cot / recv_cot
 // surface as emp-ot's FerretCOT, including 1-bit derandomisation.
-template <typename IO>
-class FerretVole : public RVole<IO, F2kKey, F2Auth> {
+template <typename IO, template <typename, typename> class BaseSvole = BaseSvoleFp>
+class FerretVole : public RVole<IO, F2kKey, F2Auth, BaseSvole> {
 public:
-  using Base = RVole<IO, F2kKey, F2Auth>;
+  using Base = RVole<IO, F2kKey, F2Auth, BaseSvole>;
   using Base::party;
   using Base::io;
 

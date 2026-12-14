@@ -11,6 +11,7 @@
 #include "vole/fields/fpp256x2.h"
 #include "vole/fields/fp2x128.h"
 #include "vole/fields/z2k.h"
+#include "base_svole_choice.h"
 #include "test.h"
 #include <string>
 #include <vector>
@@ -31,9 +32,9 @@ const std::size_t threads = 1;
 const int n_party = 3;
 const int rounds = 2;
 
-template <typename FP, typename FPS>
-void run(std::vector<NetIO **> &ios, int id, const char *tag, bool cheat) {
-  MVoleFp<NetIO, FP, FPS> mv(id, n_party, threads, ios);
+template <template <typename, typename> class B, typename FP, typename FPS>
+void run_impl(std::vector<NetIO **> &ios, int id, const char *tag, bool cheat) {
+  MVoleFp<NetIO, FP, FPS, B> mv(id, n_party, threads, ios);
   if (cheat && id == 1) {
     mv.cheat_peer = 2;
     PRG p; p.random_block(&mv.cheat_seed, 1);
@@ -115,6 +116,12 @@ void run(std::vector<NetIO **> &ios, int id, const char *tag, bool cheat) {
          tag, id, t_setup, mv.t_mesh / 1000.0, mv.t_fold / 1000.0, mv.t_check / 1000.0);
   delete[] u;
   for (int j = 0; j < n_party; ++j) { delete[] mac[j]; delete[] key[j]; }
+}
+
+// Runs run_impl with the base sVOLE chosen by VOLE_BASE_SVOLE.
+template <typename FP, typename FPS>
+void run(std::vector<NetIO **> &ios, int id, const char *tag, bool cheat) {
+  with_base_svole<FP>([&]<template <typename, typename> class B>() { run_impl<B, FP, FPS>(ios, id, tag, cheat); });
 }
 
 int main(int argc, char **argv) {

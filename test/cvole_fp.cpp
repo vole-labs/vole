@@ -12,6 +12,7 @@
 #include "vole/fields/fpp256x2.h"
 #include "vole/fields/fp2x128.h"
 #include "vole/fields/z2k.h"
+#include "base_svole_choice.h"
 #include "test.h"
 
 using namespace emp;
@@ -23,11 +24,11 @@ const std::size_t threads = 1;
 // Field-generic committed-VOLE test:
 //  1) verify the VOLE relation M = K + value*Delta on x and on com,
 //  2) run the committed-VOLE consistency check (publish com + Hash(M[com])).
-template <typename FQ, typename FP, typename FPS>
-void test_cvole(NetIO *ios[threads], int party, const char *tag) {
+template <template <typename, typename> class B, typename FQ, typename FP, typename FPS>
+void test_cvole_impl(NetIO *ios[threads], int party, const char *tag) {
   // Small param + multiple rounds, to exercise self-seeding across rounds.
   const std::size_t rounds = 2;
-  CVoleFp<NetIO, FP, FPS> cvole(party, threads, ios, cvole_fp_n2to14);
+  CVoleFp<NetIO, FP, FPS, B> cvole(party, threads, ios, cvole_fp_n2to14);
 
   FP Delta;
   PRG prg;
@@ -87,7 +88,7 @@ void test_cvole(NetIO *ios[threads], int party, const char *tag) {
 
     // King-side local reproduction: a non-interactive instance with the same
     // seed must reproduce the committer's x and com VALUES exactly.
-    CVoleFp<NetIO, FP, FPS> king(threads, cvole_fp_n2to14);
+    CVoleFp<NetIO, FP, FPS, B> king(threads, cvole_fp_n2to14);
     king.setup_prog(committer_seed);
     king.setup_local();
     FP *x_loc = new FP[xn];
@@ -106,6 +107,12 @@ void test_cvole(NetIO *ios[threads], int party, const char *tag) {
     delete[] x_vm;
     delete[] com_vm;
   }
+}
+
+// Runs test_cvole_impl with the base sVOLE chosen by VOLE_BASE_SVOLE.
+template <typename FQ, typename FP, typename FPS>
+void test_cvole(NetIO *ios[threads], int party, const char *tag) {
+  with_base_svole<FP>([&]<template <typename, typename> class B>() { test_cvole_impl<B, FQ, FP, FPS>(ios, party, tag); });
 }
 
 int main(int argc, char **argv) {

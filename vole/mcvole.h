@@ -32,7 +32,7 @@
 
 using namespace emp;
 
-template <typename IO, typename FP, typename FPS>
+template <typename IO, typename FP, typename FPS, template <typename, typename> class BaseSvole = BaseSvoleFp>
 class MCVoleFp {
 public:
   int id_party;          // 0..n_party-1 = VOLE parties, n_party = king
@@ -52,8 +52,8 @@ public:
   std::vector<std::vector<FP>> published_com;  // com^i for every i (length cn)
 
   std::vector<IO **> ios;                                // ios[j] -> party j
-  std::vector<CVoleFp<IO, FP, FPS> *> voleForward;       // committer role (per peer)
-  std::vector<CVoleFp<IO, FP, FPS> *> voleInverse;       // verifier role (per peer)
+  std::vector<CVoleFp<IO, FP, FPS, BaseSvole> *> voleForward;       // committer role (per peer)
+  std::vector<CVoleFp<IO, FP, FPS, BaseSvole> *> voleInverse;       // verifier role (per peer)
 
   ThreadPool *pool = nullptr;  // runs the backward arc of the ring
 
@@ -96,7 +96,7 @@ public:
     // Reproduce com^i locally from each seed (no interaction).
     published_com.resize(n_party);
     for (int i = 0; i < n_party; ++i) {
-      CVoleFp<IO, FP, FPS> local(threads, param);
+      CVoleFp<IO, FP, FPS, BaseSvole> local(threads, param);
       local.setup_prog(prog_seeds[i]);
       local.setup_local();
       std::size_t xn = local.x_buf_size(rounds);
@@ -190,7 +190,7 @@ public:
   }
 
   void make_forward(int j) {  // this party = committer, peer j = verifier
-    voleForward[j] = new CVoleFp<IO, FP, FPS>(BOB, threads, ios[j], param);
+    voleForward[j] = new CVoleFp<IO, FP, FPS, BaseSvole>(BOB, threads, ios[j], param);
     voleForward[j]->setup_prog(prog_seed);  // before setup: reproducible value
     voleForward[j]->setup();
     // The base-sVOLE check leaves the receiver's last message buffered; flush so
@@ -200,7 +200,7 @@ public:
   }
 
   void make_inverse(int j) {  // this party = verifier, peer j = committer
-    voleInverse[j] = new CVoleFp<IO, FP, FPS>(ALICE, threads, ios[j], param);
+    voleInverse[j] = new CVoleFp<IO, FP, FPS, BaseSvole>(ALICE, threads, ios[j], param);
     voleInverse[j]->setup(delta);
     ios[j][0]->flush();
   }

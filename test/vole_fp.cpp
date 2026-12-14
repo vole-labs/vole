@@ -13,6 +13,7 @@
 #include "vole/fields/fpp256x2.h"
 #include "vole/fields/fp2x128.h"
 #include "vole/fields/z2k.h"
+#include "base_svole_choice.h"
 #include "test.h"
 
 using namespace emp;
@@ -25,9 +26,9 @@ const std::size_t threads = 1;
 // FQ : clear (single-element) field used to seed the receiver / consistency.
 // FP : single-element key/MAC field (sender side).
 // FPS: packed (value||MAC) bundle (receiver side).
-template <typename FQ, typename FP, typename FPS>
-void test_vole_triple(NetIO *ios[threads], int party, const char *tag) {
-  VoleTriple<NetIO, FP, FPS> vtriple(party, threads, ios);
+template <template <typename, typename> class B, typename FQ, typename FP, typename FPS>
+void test_vole_triple_impl(NetIO *ios[threads], int party, const char *tag) {
+  VoleTriple<NetIO, FP, FPS, B> vtriple(party, threads, ios);
 
   FP Delta;
   block prog_seed;
@@ -95,6 +96,12 @@ void test_vole_triple(NetIO *ios[threads], int party, const char *tag) {
     delete[] buf;
   }
   std::cout << "[" << tag << "] pass repeated extension checks" << std::endl;
+}
+
+// Runs test_vole_triple_impl with the base sVOLE chosen by VOLE_BASE_SVOLE.
+template <typename FQ, typename FP, typename FPS>
+void test_vole_triple(NetIO *ios[threads], int party, const char *tag) {
+  with_base_svole<FP>([&]<template <typename, typename> class B>() { test_vole_triple_impl<B, FQ, FP, FPS>(ios, party, tag); });
 }
 
 int main(int argc, char **argv) {

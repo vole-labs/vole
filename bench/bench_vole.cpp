@@ -13,6 +13,7 @@
 #include "vole/vole-fp.h"
 #include "vole/fields/field_config.h"
 #include <string>
+#include "test/base_svole_choice.h"
 #include "test/test.h"
 
 using namespace emp;
@@ -20,10 +21,10 @@ using namespace std;
 
 int party, port;
 
-template <typename FQ, typename FP, typename FPS>
-void bench_vole(NetIO **ios, std::size_t threads, std::size_t batches,
+template <template <typename, typename> class B, typename FQ, typename FP, typename FPS>
+void bench_vole_impl(NetIO **ios, std::size_t threads, std::size_t batches,
                 const char *tag, const PrimalLPNParameterFp61 &param) {
-  VoleTriple<NetIO, FP, FPS> vt(party, threads, ios, param);
+  VoleTriple<NetIO, FP, FPS, B> vt(party, threads, ios, param);
 
   PRG prg;
   if (party == ALICE) {
@@ -61,6 +62,13 @@ void bench_vole(NetIO **ios, std::size_t threads, std::size_t batches,
   printf("  per batch: cot %.1f  mpfss %.1f  lpn %.1f  copy %.1f  | extend call %.1f ms\n",
          vt.t_cot / 1000.0 / batches, vt.t_mpfss / 1000.0 / batches,
          vt.t_lpn / 1000.0 / batches, vt.t_copy / 1000.0 / batches, vt.t_round / 1000.0 / batches);
+}
+
+// Runs bench_vole_impl with the base sVOLE chosen by VOLE_BASE_SVOLE.
+template <typename FQ, typename FP, typename FPS>
+void bench_vole(NetIO **ios, std::size_t threads, std::size_t batches,
+                const char *tag, const PrimalLPNParameterFp61 &param) {
+  with_base_svole<FP>([&]<template <typename, typename> class B>() { bench_vole_impl<B, FQ, FP, FPS>(ios, threads, batches, tag, param); });
 }
 
 int main(int argc, char **argv) {

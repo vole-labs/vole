@@ -22,7 +22,7 @@
 
 using namespace emp;
 
-template <typename IO, typename FP, typename FPS>
+template <typename IO, typename FP, typename FPS, template <typename, typename> class BaseSvole = BaseSvoleFp>
 class ProgNCVoleFp {
 public:
   int id_party;
@@ -40,8 +40,8 @@ public:
   std::vector<FP> committed_com_val;
   bool com_val_ready = false;
 
-  std::vector<CVoleFp<IO, FP, FPS> *> cvoles;  // server: one per client
-  CVoleFp<IO, FP, FPS> *cvole = nullptr;       // client
+  std::vector<CVoleFp<IO, FP, FPS, BaseSvole> *> cvoles;  // server: one per client
+  CVoleFp<IO, FP, FPS, BaseSvole> *cvole = nullptr;       // client
 
   // (#5) the per-round LPN param is selected to cover target_size; the number
   // of rounds (and buffer sizes) depends on ot_limit, known only after setup.
@@ -69,7 +69,7 @@ public:
   // value; later clients reuse it, and each client's own consistency check
   // (client side) enforces that it uses that one committed input.
   void extend_server(int client_id, IO **ios) {
-    CVoleFp<IO, FP, FPS> *cv = new CVoleFp<IO, FP, FPS>(BOB, threads, ios, param);
+    CVoleFp<IO, FP, FPS, BaseSvole> *cv = new CVoleFp<IO, FP, FPS, BaseSvole>(BOB, threads, ios, param);
     cvoles[client_id] = cv;
     cv->setup_prog(committer_seed);  // before setup: reproducible bootstrap
     cv->setup();
@@ -100,7 +100,7 @@ public:
     if (FP::PR_num_pack > 1)
       delta.setHigh(FP(0));
     restrict_delta(delta);  // ring: clamp Delta to its s-bit sub-ring (no-op for fields)
-    cvole = new CVoleFp<IO, FP, FPS>(ALICE, threads, ios, param);
+    cvole = new CVoleFp<IO, FP, FPS, BaseSvole>(ALICE, threads, ios, param);
     cvole->setup(delta);
 
     std::size_t rounds = cvole->rounds_for(target_size);

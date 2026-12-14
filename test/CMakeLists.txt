@@ -58,6 +58,9 @@ add_test_executable_with_lib(ggm_leaf)
 add_test_executable_with_lib(cope)
 add_test_executable_with_lib(lpn)
 add_test_executable_with_lib(poly_hash)
+add_test_executable_with_lib(ext_field)
+add_test_executable_with_lib(base_svole)
+add_test_executable_with_lib(vole_mixed)
 
 # Local (no network) primal-LPN checks: parameter sets, per-root/stage/round
 # matrices, GF(2^128) coefficients, MAC relation.
@@ -186,3 +189,82 @@ add_mpfss_check_test(badopen  p256 26380 2 "opening does not match its commitmen
 add_mpfss_check_test(honest   p128 27010 0 "")
 add_mpfss_check_test(xstar    p128 27020 1 "MPFSS batch check fails")
 add_mpfss_check_test(noncanon p128 27030 1 "non-canonical value from the receiver")
+
+# Leftover-hash base sVOLE (vole/base_svole_lhl.h): extension fields, then
+# BaseSvoleFp and BaseSvoleLhlFp side by side over every field, and receiver
+# deviations that ALICE must reject. The run_mpfss_check.sh launcher is generic
+# (expected party, message; "round passed" only on success).
+add_test(NAME ext_field
+	COMMAND "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test_ext_field"
+	WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+macro (add_base_svole_test _mode _field _port _who _msg)
+	add_test(NAME base_svole_${_mode}_${_field}
+		COMMAND sh "${CMAKE_SOURCE_DIR}/test/run_mpfss_check.sh" "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test_base_svole" ${_port} ${_mode} ${_field} ${_who} "${_msg}"
+		WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+	set_tests_properties(base_svole_${_mode}_${_field} PROPERTIES TIMEOUT 300)
+endmacro()
+set(_bsv_port 27110)
+foreach(_f fp61 fp107 p128 p192 p25519 p256 f2k f2)
+	add_base_svole_test(honest ${_f} ${_bsv_port} 0 "")
+	math(EXPR _bsv_port "${_bsv_port} + 10")
+endforeach()
+add_base_svole_test(splitx   fp61 27210 1 "base sVOLE (LHL) check fails")
+add_base_svole_test(splitx   p256 27220 1 "base sVOLE (LHL) check fails")
+add_base_svole_test(splitx   f2k  27230 1 "base sVOLE (LHL) check fails")
+add_base_svole_test(z        fp61 27240 1 "base sVOLE (LHL) check fails")
+add_base_svole_test(z        p128 27250 1 "base sVOLE (LHL) check fails")
+add_base_svole_test(z        f2   27260 1 "base sVOLE (LHL) check fails")
+add_base_svole_test(noncanon fp61 27270 1 "non-canonical reply")
+add_base_svole_test(noncanon p128 27280 1 "non-canonical reply")
+add_base_svole_test(noncanon p256 27290 1 "non-canonical reply")
+
+# Per-object base sVOLE choice: BaseSvoleFp and BaseSvoleLhlFp objects in one
+# process, on one connection.
+add_test(NAME vole_mixed
+	COMMAND sh -c "B='${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test_vole_mixed'; \"$B\" 1 27310 & p1=$!; \"$B\" 2 27310; r2=$?; wait $p1; r1=$?; exit $((r1 | r2))"
+	WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+
+# The drivers again with every VOLE object built on BaseSvoleLhlFp
+# (VOLE_BASE_SVOLE=lhl, test/base_svole_choice.h); names end in _lhl. Fields
+# only (the ring keeps BaseSvoleFp).
+macro (set_lhl _test)
+	set_tests_properties(${_test} PROPERTIES ENVIRONMENT "VOLE_BASE_SVOLE=lhl")
+endmacro()
+set(_lhl_port 28000)
+foreach(_f fp61 fp107 p128 p192 p25519 p256 f2k)
+	foreach(_d vole_fp cvole_fp)
+		add_test(NAME ${_d}_${_f}_lhl
+			COMMAND sh -c "B='${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test_${_d}'; \"$B\" 1 ${_lhl_port} ${_f} & p1=$!; \"$B\" 2 ${_lhl_port} ${_f}; r2=$?; wait $p1; r1=$?; exit $((r1 | r2))"
+			WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+		set_lhl(${_d}_${_f}_lhl)
+		math(EXPR _lhl_port "${_lhl_port} + 100")
+	endforeach()
+endforeach()
+foreach(_f fp61 p128)
+	add_test(NAME ncvole_fp_${_f}_lhl
+		COMMAND sh -c "B='${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test_ncvole_fp'; \"$B\" 0 ${_lhl_port} ${_f} & s=$!; \"$B\" 1 ${_lhl_port} ${_f} & a=$!; \"$B\" 2 ${_lhl_port} ${_f} & b=$!; wait $a; r1=$?; wait $b; r2=$?; wait $s; r0=$?; exit $((r0 | r1 | r2))"
+		WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+	set_lhl(ncvole_fp_${_f}_lhl)
+	math(EXPR _lhl_port "${_lhl_port} + 100")
+	add_test(NAME mcvole_fp_${_f}_lhl
+		COMMAND sh -c "B='${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test_mcvole_fp'; \"$B\" 0 ${_lhl_port} ${_f} & a=$!; \"$B\" 1 ${_lhl_port} ${_f} & b=$!; \"$B\" 2 ${_lhl_port} ${_f} & c=$!; \"$B\" 3 ${_lhl_port} ${_f} & d=$!; wait $a; r0=$?; wait $b; r1=$?; wait $c; r2=$?; wait $d; r3=$?; exit $((r0 | r1 | r2 | r3))"
+		WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+	set_lhl(mcvole_fp_${_f}_lhl)
+	math(EXPR _lhl_port "${_lhl_port} + 100")
+	add_mvole_field_test(mvole_fp_${_f}_lhl ${_f} ${_lhl_port} "")
+	set_lhl(mvole_fp_${_f}_lhl)
+	math(EXPR _lhl_port "${_lhl_port} + 100")
+	add_mvole_field_test(mvole_fp_cheat_${_f}_lhl ${_f} ${_lhl_port} "cheat")
+	set_lhl(mvole_fp_cheat_${_f}_lhl)
+	set_tests_properties(mvole_fp_cheat_${_f}_lhl PROPERTIES WILL_FAIL TRUE TIMEOUT 600)
+	math(EXPR _lhl_port "${_lhl_port} + 100")
+endforeach()
+add_test(NAME vole_f2_lhl
+	COMMAND sh -c "B='${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test_vole_f2'; \"$B\" 1 ${_lhl_port} & p1=$!; \"$B\" 2 ${_lhl_port}; r2=$?; wait $p1; r1=$?; exit $((r1 | r2))"
+	WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+set_lhl(vole_f2_lhl)
+math(EXPR _lhl_port "${_lhl_port} + 100")
+add_test(NAME vole_f2k_lhl
+	COMMAND sh -c "B='${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/test_vole_f2k'; \"$B\" 1 ${_lhl_port} & p1=$!; \"$B\" 2 ${_lhl_port}; r2=$?; wait $p1; r1=$?; exit $((r1 | r2))"
+	WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/")
+set_lhl(vole_f2k_lhl)
